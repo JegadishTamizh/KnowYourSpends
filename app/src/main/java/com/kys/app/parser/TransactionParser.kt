@@ -27,15 +27,19 @@ object TransactionParser {
         Regex("""(?:from)\s+([A-Za-z0-9 &._'-]{2,35})""", RegexOption.IGNORE_CASE)
     )
 
+    // Built-in keywords tailored for local & offline Indian shops
     private val BUILT_IN_KEYWORDS = mapOf(
-        "swiggy" to "Food", "zomato" to "Food", "restaurant" to "Food", "cafe" to "Food", "tea" to "Food",
-        "petrol" to "Fuel", "hpcl" to "Fuel", "bpcl" to "Fuel", "indianoil" to "Fuel", "shell" to "Fuel",
-        "uber" to "Travel", "ola" to "Travel", "rapido" to "Travel", "irctc" to "Travel", "redbus" to "Travel",
-        "bigbasket" to "Groceries", "blinkit" to "Groceries", "zepto" to "Groceries", "dmart" to "Groceries", "supermarket" to "Groceries",
-        "jio" to "Bills & Recharge", "airtel" to "Bills & Recharge", "tneb" to "Bills & Recharge", "electricity" to "Bills & Recharge",
-        "amazon" to "Shopping", "flipkart" to "Shopping", "myntra" to "Shopping",
-        "apollo" to "Health", "pharmacy" to "Health", "hospital" to "Health",
-        "bookmyshow" to "Entertainment", "netflix" to "Entertainment", "spotify" to "Entertainment"
+        "bakery" to "Bakery & Sweets", "sweets" to "Bakery & Sweets", "cake" to "Bakery & Sweets", "bakes" to "Bakery & Sweets", "puffs" to "Bakery & Sweets",
+        "tea" to "Tea & Snacks", "coffee" to "Tea & Snacks", "chai" to "Tea & Snacks", "snacks" to "Tea & Snacks", "juice" to "Tea & Snacks", "coolbar" to "Tea & Snacks", "cafe" to "Tea & Snacks",
+        "hotel" to "Small Hotels / Meals", "mess" to "Small Hotels / Meals", "bhavan" to "Small Hotels / Meals", "biryani" to "Small Hotels / Meals", "tiffin" to "Small Hotels / Meals", "restaurant" to "Small Hotels / Meals", "canteen" to "Small Hotels / Meals",
+        "swiggy" to "Junk Food", "zomato" to "Junk Food", "kfc" to "Junk Food", "dominos" to "Junk Food", "pizza" to "Junk Food", "burger" to "Junk Food", "shawarma" to "Junk Food",
+        "store" to "Local Groceries", "stores" to "Local Groceries", "supermarket" to "Local Groceries", "mart" to "Local Groceries", "maligai" to "Local Groceries", "kirana" to "Local Groceries", "provision" to "Local Groceries", "vegetables" to "Local Groceries", "fruits" to "Local Groceries", "milk" to "Local Groceries", "dmart" to "Local Groceries", "bigbasket" to "Local Groceries", "blinkit" to "Local Groceries", "zepto" to "Local Groceries",
+        "petrol" to "Fuel", "hpcl" to "Fuel", "bpcl" to "Fuel", "indianoil" to "Fuel", "shell" to "Fuel", "fuels" to "Fuel",
+        "uber" to "Travel", "ola" to "Travel", "rapido" to "Travel", "irctc" to "Travel", "redbus" to "Travel", "bus" to "Travel", "auto" to "Travel",
+        "jio" to "Bills & Recharge", "airtel" to "Bills & Recharge", "tneb" to "Bills & Recharge", "electricity" to "Bills & Recharge", "recharge" to "Bills & Recharge",
+        "amazon" to "Shopping", "flipkart" to "Shopping", "myntra" to "Shopping", "textile" to "Shopping",
+        "apollo" to "Health", "pharmacy" to "Health", "medical" to "Health", "hospital" to "Health", "clinic" to "Health",
+        "bookmyshow" to "Entertainment", "netflix" to "Entertainment", "spotify" to "Entertainment", "cinema" to "Entertainment"
     )
 
     fun parse(text: String): ParsedAlert? {
@@ -76,15 +80,17 @@ object TransactionParser {
         dao: KysDao,
         parsed: ParsedAlert,
         source: String,
-        rawText: String
+        rawText: String,
+        timestampMs: Long = System.currentTimeMillis()
     ): Pair<Long, String>? {
-        val now = System.currentTimeMillis()
-        val windowStart = now - (3 * 60 * 1000L) // 3-minute deduplication window
+        val windowStart = timestampMs - (3 * 60 * 1000L) // 3-minute deduplication window
         val recent = dao.getRecentTransactions(windowStart)
 
         val duplicate = recent.firstOrNull { existing ->
-            (parsed.refNumber.isNotBlank() && existing.refNumber == parsed.refNumber) ||
-                (existing.amount == parsed.amount && existing.type == parsed.type)
+            kotlin.math.abs(existing.timestamp - timestampMs) <= 3 * 60 * 1000L && (
+                (parsed.refNumber.isNotBlank() && existing.refNumber == parsed.refNumber) ||
+                    (existing.amount == parsed.amount && existing.type == parsed.type)
+                )
         }
 
         if (duplicate != null) {
@@ -113,7 +119,7 @@ object TransactionParser {
                 refNumber = parsed.refNumber,
                 source = source,
                 rawMessage = rawText,
-                timestamp = now
+                timestamp = timestampMs
             )
         )
         return id to matchedCategory

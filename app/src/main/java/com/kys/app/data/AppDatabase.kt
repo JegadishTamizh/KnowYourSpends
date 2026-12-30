@@ -13,7 +13,7 @@ data class TransactionEntity(
     val category: String = "Uncategorized",
     val accountHint: String = "",
     val refNumber: String = "",
-    val source: String, // "SMS" or "NOTIFICATION"
+    val source: String, // "SMS", "UPI APP", or "CASH"
     val rawMessage: String,
     val timestamp: Long = System.currentTimeMillis()
 )

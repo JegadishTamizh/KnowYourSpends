@@ -39,7 +39,7 @@ class UpiNotificationListener : NotificationListenerService() {
             val result = TransactionParser.saveWithDeduplication(dao, parsed, "UPI APP", fullText)
             if (result != null && result.second == "Uncategorized") {
                 val chips = dao.getNotificationChipCategories()
-                    .ifEmpty { listOf("Food", "Fuel", "Groceries") }
+                    .ifEmpty { listOf("Tea & Snacks", "Bakery & Sweets", "Local Groceries") }
                 NotifierHelper.showCategorizeNotification(
                     context = applicationContext,
                     txId = result.first,

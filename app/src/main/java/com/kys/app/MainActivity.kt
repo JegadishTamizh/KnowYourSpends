@@ -14,20 +14,24 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Seed dedicated local/offline shop categories on first launch
         lifecycleScope.launch(Dispatchers.IO) {
             val dao = AppDatabase.getInstance(applicationContext).dao()
+            val defaults = listOf(
+                QuickCategory("Tea & Snacks", true),
+                QuickCategory("Bakery & Sweets", true),
+                QuickCategory("Local Groceries", true),
+                QuickCategory("Small Hotels / Meals", false),
+                QuickCategory("Junk Food", false),
+                QuickCategory("Fuel", false),
+                QuickCategory("Travel", false),
+                QuickCategory("Bills & Recharge", false),
+                QuickCategory("Shopping", false),
+                QuickCategory("Health", false),
+                QuickCategory("Entertainment", false),
+                QuickCategory("Transfers", false)
+            )
             if (dao.countCategories() == 0) {
-                val defaults = listOf(
-                    QuickCategory("Food", true),
-                    QuickCategory("Fuel", true),
-                    QuickCategory("Groceries", true),
-                    QuickCategory("Travel", false),
-                    QuickCategory("Bills & Recharge", false),
-                    QuickCategory("Shopping", false),
-                    QuickCategory("Health", false),
-                    QuickCategory("Entertainment", false),
-                    QuickCategory("Transfers", false)
-                )
                 defaults.forEach { dao.upsertCategory(it) }
             }
         }
