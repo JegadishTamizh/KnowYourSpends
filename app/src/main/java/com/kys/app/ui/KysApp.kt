@@ -45,18 +45,18 @@ import java.util.Date
 import java.util.Locale
 
 private val CATEGORY_PALETTE = listOf(
-    Color(0xFF7C4DFF), // Deep Violet
-    Color(0xFFFF6B6B), // Coral Red
-    Color(0xFF00BFA5), // Teal
-    Color(0xFFFFB74D), // Amber
-    Color(0xFF4FC3F7), // Sky Blue
-    Color(0xFFF06292), // Pink
-    Color(0xFFAED581), // Lime Green
-    Color(0xFF9575CD), // Lavender
-    Color(0xFFFF8A65), // Soft Orange
-    Color(0xFF4DB6AC), // Mint
-    Color(0xFFBA68C8), // Orchid
-    Color(0xFF64B5F6)  // Periwinkle
+    Color(0xFF7C4DFF),
+    Color(0xFFFF6B6B),
+    Color(0xFF00BFA5),
+    Color(0xFFFFB74D),
+    Color(0xFF4FC3F7),
+    Color(0xFFF06292),
+    Color(0xFFAED581),
+    Color(0xFF9575CD),
+    Color(0xFFFF8A65),
+    Color(0xFF4DB6AC),
+    Color(0xFFBA68C8),
+    Color(0xFF64B5F6)
 )
 
 fun categoryColor(category: String): Color {
@@ -109,6 +109,7 @@ fun KysApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var editingTx by remember { mutableStateOf<TransactionEntity?>(null) }
     var showAddCash by remember { mutableStateOf(false) }
+    var viewingCategoryDialog by remember { mutableStateOf<Pair<String, List<TransactionEntity>>?>(null) }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -156,11 +157,17 @@ fun KysApp() {
                 0 -> HomeScreen(
                     modifier = Modifier.padding(padding),
                     transactions = transactions,
-                    onTxClick = { editingTx = it }
+                    onTxClick = { editingTx = it },
+                    onCategoryClick = { catName, list ->
+                        viewingCategoryDialog = catName to list
+                    }
                 )
                 1 -> HistoryScreen(
                     modifier = Modifier.padding(padding),
-                    transactions = transactions
+                    transactions = transactions,
+                    onCategoryClick = { catName, list ->
+                        viewingCategoryDialog = catName to list
+                    }
                 )
                 else -> SettingsScreen(
                     modifier = Modifier.padding(padding),
@@ -200,6 +207,68 @@ fun KysApp() {
                     }
                 )
             }
+        }
+
+        // Category Transactions Drill-Down Dialog
+        viewingCategoryDialog?.let { (catName, list) ->
+            val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
+            val catTotal = list.sumOf { it.amount }
+            AlertDialog(
+                onDismissRequest = { viewingCategoryDialog = null },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(12.dp)
+                                .clip(CircleShape)
+                                .background(categoryColor(catName))
+                        )
+                        Text("$catName (₹${"%.0f".format(catTotal)})", fontWeight = FontWeight.Bold)
+                    }
+                },
+                text = {
+                    if (list.isEmpty()) {
+                        Text("No transactions under $catName.")
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.heightIn(max = 320.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(list) { tx ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewingCategoryDialog = null
+                                            editingTx = tx
+                                        }
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(tx.merchant, fontWeight = FontWeight.SemiBold)
+                                            Text("${tx.source} • ${fmt.format(Date(tx.timestamp))}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(
+                                            text = "-₹${"%.0f".format(tx.amount)}",
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFFFF6B6B)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = { viewingCategoryDialog = null }) { Text("Close") }
+                }
+            )
         }
 
         // Edit & Delete Transaction Dialog
@@ -401,18 +470,30 @@ fun CategoryPieChartCard(byCategory: List<Map.Entry<String, Double>>, totalSpent
 }
 
 @Composable
-fun CategoryBarCard(byCategory: List<Map.Entry<String, Double>>, totalSpent: Double, title: String = "Where Your Money Goes") {
+fun CategoryBarCard(
+    byCategory: List<Map.Entry<String, Double>>,
+    totalSpent: Double,
+    title: String = "Where Your Money Goes (Tap to view)",
+    onCategoryClick: (String) -> Unit
+) {
     Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             byCategory.forEach { (cat, sum) ->
                 val pct = if (totalSpent > 0) (sum / totalSpent).toFloat() else 0f
                 val color = categoryColor(cat)
-                Column {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { onCategoryClick(cat) }
+                        .padding(vertical = 4.dp)
+                ) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(cat, style = MaterialTheme.typography.bodyMedium)
+                        Text(cat, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                         Text("₹${"%.0f".format(sum)} (${(pct * 100).toInt()}%)", fontWeight = FontWeight.SemiBold)
                     }
+                    Spacer(Modifier.height(4.dp))
                     LinearProgressIndicator(
                         progress = { pct.coerceIn(0f, 1f) },
                         color = color,
@@ -432,7 +513,8 @@ fun CategoryBarCard(byCategory: List<Map.Entry<String, Double>>, totalSpent: Dou
 fun HomeScreen(
     modifier: Modifier,
     transactions: List<TransactionEntity>,
-    onTxClick: (TransactionEntity) -> Unit
+    onTxClick: (TransactionEntity) -> Unit,
+    onCategoryClick: (String, List<TransactionEntity>) -> Unit
 ) {
     var selectedFilter by remember { mutableStateOf("Total") }
     val filters = listOf("Total", "Month", "Weekly")
@@ -471,7 +553,8 @@ fun HomeScreen(
     val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -502,7 +585,13 @@ fun HomeScreen(
 
         if (byCategory.isNotEmpty()) {
             item {
-                CategoryBarCard(byCategory = byCategory, totalSpent = totalSpent)
+                CategoryBarCard(
+                    byCategory = byCategory,
+                    totalSpent = totalSpent,
+                    onCategoryClick = { catName ->
+                        onCategoryClick(catName, debits.filter { it.category == catName })
+                    }
+                )
             }
             item {
                 CategoryPieChartCard(byCategory = byCategory, totalSpent = totalSpent)
@@ -561,7 +650,8 @@ fun HomeScreen(
 @Composable
 fun HistoryScreen(
     modifier: Modifier,
-    transactions: List<TransactionEntity>
+    transactions: List<TransactionEntity>,
+    onCategoryClick: (String, List<TransactionEntity>) -> Unit
 ) {
     val groupedByMonth = remember(transactions) {
         transactions.groupBy { monthKey(it.timestamp) }
@@ -571,7 +661,8 @@ fun HistoryScreen(
     var selectedMonth by remember(monthKeys) { mutableStateOf(monthKeys.firstOrNull()) }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize().padding(16.dp),
+        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp),
+        contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -640,7 +731,10 @@ fun HistoryScreen(
                         CategoryBarCard(
                             byCategory = byCategory,
                             totalSpent = totalSpent,
-                            title = "${monthLabel(curKey)} Breakdown"
+                            title = "${monthLabel(curKey)} Breakdown (Tap to view)",
+                            onCategoryClick = { catName ->
+                                onCategoryClick(catName, debits.filter { it.category == catName })
+                            }
                         )
                     }
                     item {
