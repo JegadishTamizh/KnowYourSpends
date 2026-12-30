@@ -44,6 +44,12 @@ interface KysDao {
     @Update
     suspend fun updateTransaction(tx: TransactionEntity)
 
+    @Delete
+    suspend fun deleteTransaction(tx: TransactionEntity)
+
+    @Query("DELETE FROM transactions WHERE id = :txId")
+    suspend fun deleteTransactionById(txId: Long)
+
     @Query("UPDATE transactions SET category = :category WHERE id = :txId")
     suspend fun updateCategoryById(txId: Long, category: String)
 

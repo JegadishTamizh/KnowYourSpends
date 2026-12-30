@@ -14,7 +14,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Seed dedicated local/offline shop categories on first launch
         lifecycleScope.launch(Dispatchers.IO) {
             val dao = AppDatabase.getInstance(applicationContext).dao()
             val defaults = listOf(

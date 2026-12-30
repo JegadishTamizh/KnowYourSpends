@@ -12,15 +12,15 @@ import kotlinx.coroutines.launch
 class UpiNotificationListener : NotificationListenerService() {
 
     private val upiPackages = setOf(
-        "com.google.android.apps.nbu.paisa.user", // Google Pay
-        "com.phonepe.app",                        // PhonePe
-        "net.one97.paytm",                        // Paytm
-        "in.org.npci.upiapp",                     // BHIM
-        "in.amazon.mShop.android.shopping",       // Amazon Pay
-        "com.whatsapp",                           // WhatsApp Pay
-        "com.naviapp",                            // Navi
-        "com.dreamplug.androidapp",               // CRED
-        "com.freecharge.android"                  // Freecharge
+        "com.google.android.apps.nbu.paisa.user",
+        "com.phonepe.app",
+        "net.one97.paytm",
+        "in.org.npci.upiapp",
+        "in.amazon.mShop.android.shopping",
+        "com.whatsapp",
+        "com.naviapp",
+        "com.dreamplug.androidapp",
+        "com.freecharge.android"
     )
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {

@@ -27,7 +27,6 @@ object TransactionParser {
         Regex("""(?:from)\s+([A-Za-z0-9 &._'-]{2,35})""", RegexOption.IGNORE_CASE)
     )
 
-    // Built-in keywords tailored for local & offline Indian shops
     private val BUILT_IN_KEYWORDS = mapOf(
         "bakery" to "Bakery & Sweets", "sweets" to "Bakery & Sweets", "cake" to "Bakery & Sweets", "bakes" to "Bakery & Sweets", "puffs" to "Bakery & Sweets",
         "tea" to "Tea & Snacks", "coffee" to "Tea & Snacks", "chai" to "Tea & Snacks", "snacks" to "Tea & Snacks", "juice" to "Tea & Snacks", "coolbar" to "Tea & Snacks", "cafe" to "Tea & Snacks",
@@ -83,7 +82,7 @@ object TransactionParser {
         rawText: String,
         timestampMs: Long = System.currentTimeMillis()
     ): Pair<Long, String>? {
-        val windowStart = timestampMs - (3 * 60 * 1000L) // 3-minute deduplication window
+        val windowStart = timestampMs - (3 * 60 * 1000L)
         val recent = dao.getRecentTransactions(windowStart)
 
         val duplicate = recent.firstOrNull { existing ->

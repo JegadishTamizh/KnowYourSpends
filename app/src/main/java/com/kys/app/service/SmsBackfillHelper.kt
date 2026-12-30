@@ -6,7 +6,7 @@ import com.kys.app.data.AppDatabase
 import com.kys.app.parser.TransactionParser
 
 object SmsBackfillHelper {
-    suspend fun scanPastSms(context: Context, days: Int = 30): Int {
+    suspend fun scanPastSms(context: Context, days: Int = 90): Int {
         val dao = AppDatabase.getInstance(context).dao()
         val sinceMs = System.currentTimeMillis() - (days.toLong() * 24L * 60L * 60L * 1000L)
         val uri = Telephony.Sms.Inbox.CONTENT_URI
