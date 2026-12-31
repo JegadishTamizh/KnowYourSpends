@@ -68,26 +68,23 @@ object BackupManager {
         val dao = AppDatabase.getInstance(context).dao()
         val txs = dao.getAllTransactionsOnce()
 
-        fun esc(s: String): String = """ + s.replace(""", """") + """
+        fun esc(s: String): String = "\"" + s.replace("\"", "\"\"") + "\""
 
         context.contentResolver.openOutputStream(uri)?.use { out ->
             OutputStreamWriter(out, Charsets.UTF_8).use { writer ->
-                writer.write("timestamp,type,amount,merchant,category,source,accountHint,refNumber
-")
+                writer.write("timestamp,type,amount,merchant,category,source,accountHint,refNumber\n")
                 txs.forEach { tx ->
-                    writer.write(
-                        listOf(
-                            tx.timestamp.toString(),
-                            esc(tx.type),
-                            tx.amount.toString(),
-                            esc(tx.merchant),
-                            esc(tx.category),
-                            esc(tx.source),
-                            esc(tx.accountHint),
-                            esc(tx.refNumber)
-                        ).joinToString(",") + "
-"
-                    )
+                    val row = listOf(
+                        tx.timestamp.toString(),
+                        esc(tx.type),
+                        tx.amount.toString(),
+                        esc(tx.merchant),
+                        esc(tx.category),
+                        esc(tx.source),
+                        esc(tx.accountHint),
+                        esc(tx.refNumber)
+                    ).joinToString(",")
+                    writer.write(row + "\n")
                 }
             }
         }
