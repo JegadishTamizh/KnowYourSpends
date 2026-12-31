@@ -35,6 +35,9 @@ interface KysDao {
     @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
     fun getAllTransactions(): Flow<List<TransactionEntity>>
 
+    @Query("SELECT * FROM transactions ORDER BY timestamp DESC")
+    suspend fun getAllTransactionsOnce(): List<TransactionEntity>
+
     @Query("SELECT * FROM transactions WHERE timestamp >= :since ORDER BY timestamp DESC")
     suspend fun getRecentTransactions(since: Long): List<TransactionEntity>
 
@@ -56,11 +59,17 @@ interface KysDao {
     @Query("SELECT * FROM merchant_rules WHERE merchantKey = :key LIMIT 1")
     suspend fun getRule(key: String): MerchantRule?
 
+    @Query("SELECT * FROM merchant_rules")
+    suspend fun getAllRulesOnce(): List<MerchantRule>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveRule(rule: MerchantRule)
 
     @Query("SELECT * FROM quick_categories ORDER BY name ASC")
     fun getAllCategories(): Flow<List<QuickCategory>>
+
+    @Query("SELECT * FROM quick_categories ORDER BY name ASC")
+    suspend fun getAllCategoriesOnce(): List<QuickCategory>
 
     @Query("SELECT name FROM quick_categories WHERE showInNotification = 1 LIMIT 3")
     suspend fun getNotificationChipCategories(): List<String>

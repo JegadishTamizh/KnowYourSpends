@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kys.app.data.AppDatabase
+import com.kys.app.data.BackupManager
 import com.kys.app.data.MerchantRule
 import com.kys.app.data.QuickCategory
 import com.kys.app.data.TransactionEntity
@@ -53,9 +54,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-// Modern FinTech Palette (Inspired by Android compose-samples / JetNews / Crane & Compose-UI-Templates)
 private val EmeraldPrimary = Color(0xFF00D09C)
-private val EmeraldDark = Color(0xFF00A87E)
 private val CoralDebit = Color(0xFFFF6B6B)
 private val MintCredit = Color(0xFF2CE59B)
 private val ObsidianBg = Color(0xFF0C0F14)
@@ -168,6 +167,48 @@ fun KysApp() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { }
 
+    val exportJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    try { BackupManager.exportJson(context, uri) } catch (_: Exception) { -1 }
+                }
+                val msg = if (count >= 0) "Exported $count transactions to JSON" else "JSON export failed"
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    try { BackupManager.exportCsv(context, uri) } catch (_: Exception) { -1 }
+                }
+                val msg = if (count >= 0) "Exported $count transactions to CSV" else "CSV export failed"
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val importJsonLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val count = withContext(Dispatchers.IO) {
+                    try { BackupManager.importJson(context, uri) } catch (_: Exception) { -1 }
+                }
+                val msg = if (count >= 0) "Imported $count new transactions" else "JSON import failed"
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     MaterialTheme(colorScheme = scheme) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background,
@@ -206,7 +247,7 @@ fun KysApp() {
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text(
-                                    "100% Offline • KYS",
+                                    "100% Offline • KYS v3.1",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -272,7 +313,6 @@ fun KysApp() {
                 }
             }
         ) { padding ->
-            // Smooth Crossfade + Slide transition between tabs (compose-samples pattern)
             AnimatedContent(
                 targetState = selectedTab,
                 transitionSpec = {
@@ -323,6 +363,17 @@ fun KysApp() {
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             }
                         },
+                        onExportJson = {
+                            val stamp = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+                            exportJsonLauncher.launch("kys-backup-$stamp.json")
+                        },
+                        onImportJson = {
+                            importJsonLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                        },
+                        onExportCsv = {
+                            val stamp = SimpleDateFormat("yyyyMMdd", Locale.getDefault()).format(Date())
+                            exportCsvLauncher.launch("kys-expenses-$stamp.csv")
+                        },
                         onToggleChip = { cat ->
                             scope.launch {
                                 dao.upsertCategory(cat.copy(showInNotification = !cat.showInNotification))
@@ -338,7 +389,6 @@ fun KysApp() {
             }
         }
 
-        // Category Drill-Down Modal Sheet / Dialog
         viewingCategoryDialog?.let { (catName, list) ->
             val fmt = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault()) }
             val catTotal = list.sumOf { it.amount }
@@ -388,7 +438,6 @@ fun KysApp() {
             )
         }
 
-        // Edit & Delete Transaction Dialog
         editingTx?.let { tx ->
             var editMerchant by remember(tx.id) { mutableStateOf(tx.merchant) }
             var editAmount by remember(tx.id) { mutableStateOf(tx.amount.toString().removeSuffix(".0")) }
@@ -497,7 +546,6 @@ fun KysApp() {
             )
         }
 
-        // Add Cash Spend Dialog
         if (showAddCash) {
             var amountText by remember { mutableStateOf("") }
             var merchantText by remember { mutableStateOf("") }
@@ -711,16 +759,10 @@ fun HeroSummaryCard(
 
 @Composable
 fun AnimatedDonutChartCard(byCategory: List<Map.Entry<String, Double>>, totalSpent: Double) {
-    val sweepProgress by animateFloatAsState(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
-        label = "donut_sweep"
-    )
-    // Re-trigger animation when data changes
     var trigger by remember(totalSpent, byCategory.size) { mutableFloatStateOf(0f) }
     LaunchedEffect(totalSpent, byCategory.size) { trigger = 1f }
     val animatedSweep by animateFloatAsState(
-        targetValue = trigger * sweepProgress,
+        targetValue = trigger,
         animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
         label = "donut_arc"
     )
@@ -1245,6 +1287,9 @@ fun SettingsScreen(
     onRequestPerms: () -> Unit,
     onOpenNotifAccess: () -> Unit,
     onScanPastSms: () -> Unit,
+    onExportJson: () -> Unit,
+    onImportJson: () -> Unit,
+    onExportCsv: () -> Unit,
     onToggleChip: (QuickCategory) -> Unit,
     onAddCategory: (String) -> Unit
 ) {
@@ -1291,6 +1336,51 @@ fun SettingsScreen(
                         Icon(Icons.Outlined.History, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Scan Past 90 Days SMS")
+                    }
+                }
+            }
+        }
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Backup & Export (Offline Files)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Save/restore full JSON backup (transactions, rules, chips) or export CSV for Sheets.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = onExportJson,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.UploadFile, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Export JSON")
+                        }
+                        OutlinedButton(
+                            onClick = onImportJson,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Outlined.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Import JSON")
+                        }
+                    }
+                    FilledTonalButton(
+                        onClick = onExportCsv,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Export CSV (Excel / Sheets)")
                     }
                 }
             }
